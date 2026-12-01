@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+/dist/
+metamod/build/
+build-tests/
+metamod/sdk/
+metamod/hl2sdk-manifests/
+.DS_Store

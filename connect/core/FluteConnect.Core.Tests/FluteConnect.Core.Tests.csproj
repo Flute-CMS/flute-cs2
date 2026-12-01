@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Test names read as sentences; analyzers' naming/async rules fight xunit idioms. -->
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1861;CA1307;CA1309;CA1310;CA2234;CA2000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FluteConnect.Core/FluteConnect.Core.csproj" />
+    <!-- FakeSite for EndToEndTests. ext/Shared is compiled here as well, so that a change that breaks what every
+         extension builds with fails in this repository, not only in theirs. -->
+    <Compile Include="../../ext/Shared/*.cs;../../ext/Shared/testing/*.cs" LinkBase="ext" />
+    <!-- One set of cases for the command guard and placeholders of both cores: metamod/tests/test_text.cpp reads it too. -->
+    <None Include="../../tests/command-vectors.json" Link="command-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,228 @@
+{
+  "guard": [
+    {
+      "line": "rcon_password x",
+      "blocked": true
+    },
+    {
+      "line": "say hi; quit",
+      "blocked": true
+    },
+    {
+      "line": "say hi\nsv_cheats 1",
+      "blocked": true
+    },
+    {
+      "line": "  MeTa   UNLOAD 3",
+      "blocked": true
+    },
+    {
+      "line": "exec evil.cfg",
+      "blocked": true
+    },
+    {
+      "line": "say hi; \"quit\"",
+      "blocked": true
+    },
+    {
+      "line": "quit\t",
+      "blocked": true
+    },
+    {
+      "line": "\trcon_password\tx",
+      "blocked": true
+    },
+    {
+      "line": "rcon_password\u000bfoo",
+      "blocked": true
+    },
+    {
+      "line": "quit\r",
+      "blocked": true
+    },
+    {
+      "line": "quit\f",
+      "blocked": true
+    },
+    {
+      "line": "quit\u0000",
+      "blocked": true
+    },
+    {
+      "line": "quit\u007f",
+      "blocked": true
+    },
+    {
+      "line": "sv_cheats\u000b1",
+      "blocked": true
+    },
+    {
+      "line": "\u0001quit",
+      "blocked": true
+    },
+    {
+      "line": "say hi\r\nquit",
+      "blocked": true
+    },
+    {
+      "line": "bind x quit",
+      "blocked": true
+    },
+    {
+      "line": "execifexists server.cfg",
+      "blocked": true
+    },
+    {
+      "line": "alias x quit",
+      "blocked": true
+    },
+    {
+      "line": "plugin_load addons/x",
+      "blocked": true
+    },
+    {
+      "line": "css_plugins load x",
+      "blocked": true
+    },
+    {
+      "line": "sw plugins load x",
+      "blocked": true
+    },
+    {
+      "line": "meta load addons/x",
+      "blocked": true
+    },
+    {
+      "line": "mm_flute_setup https://x flute_srv_1",
+      "blocked": true
+    },
+    {
+      "line": "css_addban 76561198000000001 0 cheat",
+      "blocked": false
+    },
+    {
+      "line": "say quitting is for losers",
+      "blocked": false
+    },
+    {
+      "line": "sw_ban 7656 1d x",
+      "blocked": false
+    },
+    {
+      "line": "quitter 1",
+      "blocked": false
+    },
+    {
+      "line": "say quit",
+      "blocked": false
+    },
+    {
+      "line": "",
+      "blocked": false
+    },
+    {
+      "line": "say a\u000bquit",
+      "blocked": false
+    },
+    {
+      "line": "css_vip_adduser 76561198000000001 gold 0",
+      "blocked": false
+    },
+    {
+      "line": "metaphor",
+      "blocked": false
+    },
+    {
+      "line": "swap 1",
+      "blocked": false
+    },
+    {
+      "line": "exec\"evil.cfg\"",
+      "blocked": true
+    },
+    {
+      "line": "quit(",
+      "blocked": true
+    },
+    {
+      "line": "quit//x",
+      "blocked": true
+    },
+    {
+      "line": "quit'",
+      "blocked": true
+    },
+    {
+      "line": "meta\"load\" x",
+      "blocked": true
+    },
+    {
+      "line": "sv_cheats:1",
+      "blocked": true
+    },
+    {
+      "line": "say \"quit\"",
+      "blocked": false
+    },
+    {
+      "line": "say http://x",
+      "blocked": false
+    },
+    {
+      "line": "//quit",
+      "blocked": false
+    },
+    {
+      "line": "css_addban STEAM_1:0:1 0 x",
+      "blocked": false
+    }
+  ],
+  "placeholders": [
+    {
+      "template": "css_give {steamid} \"{name}\"",
+      "values": {
+        "steamid": "76561198000000001",
+        "name": "{steamid}"
+      },
+      "result": "css_give 76561198000000001 \"steamid\""
+    },
+    {
+      "template": "css_ban {steamid} 0 \"{reason}\"",
+      "values": {
+        "steamid": "76561198000000001",
+        "reason": "{name}{reason}",
+        "name": "Neo"
+      },
+      "result": "css_ban 76561198000000001 0 \"namereason\""
+    },
+    {
+      "template": "say \"{name}\"",
+      "values": {
+        "name": "x\"; quit; \"\n//rcon"
+      },
+      "result": "say \"x quit /rcon\""
+    },
+    {
+      "template": "kick #{userid}",
+      "values": {
+        "steamid": "76561198000000001"
+      },
+      "result": null
+    },
+    {
+      "template": "say {typo} {name}",
+      "values": {
+        "name": "{typo}"
+      },
+      "result": null
+    },
+    {
+      "template": "vip_add {steamid} {group}",
+      "values": {
+        "steamid": "76561198000000001",
+        "group": "gold"
+      },
+      "result": "vip_add 76561198000000001 gold"
+    }
+  ]
+}

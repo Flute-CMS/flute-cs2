@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Platform-agnostic: no CounterStrikeSharp, no SwiftlyS2 in here. Everything that touches the
+       engine goes through IGameHost, so this library is tested on any machine (incl. arm64 macOS). -->
+  <PropertyGroup>
+    <RootNamespace>FluteConnect.Core</RootNamespace>
+    <AssemblyName>FluteConnect.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../api/FluteConnect.Api/FluteConnect.Api.csproj" />
+    <InternalsVisibleTo Include="FluteConnect.Core.Tests" />
+  </ItemGroup>
+</Project>

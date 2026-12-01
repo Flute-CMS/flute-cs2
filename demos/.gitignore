@@ -1,0 +1,10 @@
+build/
+artifacts/
+.DS_Store
+bin/
+obj/
+/dist/
+TestResults/
+*.user
+.vs/
+.idea/

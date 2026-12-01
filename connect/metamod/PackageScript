@@ -1,0 +1,61 @@
+# vim: set sts=2 ts=8 sw=2 tw=99 et ft=python:
+#
+# Release layout, one tree per plugin so that each ships as its own zip
+# (adapted from ConnectHistoryCS2, GPL-3.0):
+#   package/<Name>/<sdk>/addons/<Name>/bin/{linuxsteamrt64,win64}/<Name>.{so,dll}
+#   package/<Name>/<sdk>/addons/metamod/<Name>.vdf
+# The bridge keeps the old path package/<sdk>/... : CI and its checks know it.
+#
+# No config.json is shipped: the bridge's holds the server token, and every plugin
+# creates its own on first run (addons/configs/<Name>/config.json).
+#
+# KEEP THIS FILE ASCII-ONLY (see the note in AMBuildScript).
+import os
+
+builder.SetBuildFolder('package')
+
+class SDKPackage:
+  def __init__(self, cxx, sdk_name, name):
+    self.name = name
+    self.root = sdk_name if name == MMSPlugin.metadata['name'] else os.path.join(name, sdk_name)
+    self.plugin_folder_path = os.path.join(self.root, 'addons', name)
+    self.plugin_folder = builder.AddFolder(self.plugin_folder_path)
+    self.metamod_path = os.path.join(self.root, 'addons', 'metamod')
+    self.metamod = builder.AddFolder(self.metamod_path)
+    self.addBinFolder(cxx)
+    self.generateVDF()
+
+  def addBinFolder(self, cxx):
+    platform64_path_map = {'windows': 'win64', 'linux': 'linuxsteamrt64', 'mac': 'osx64'}
+    if cxx.target.arch == 'x86_64':
+      self.bin_path = os.path.join(self.plugin_folder_path, 'bin', platform64_path_map[cxx.target.platform])
+    else:
+      self.bin_path = os.path.join(self.plugin_folder_path, 'bin')
+    self.bin = builder.AddFolder(self.bin_path)
+
+  def generateVDF(self):
+    # Forward slashes ALWAYS: a VDF is KeyValues, where a backslash starts an escape,
+    # so a Windows-built "addons\\Name\\bin\\..." would point nowhere.
+    plugin_file = '/'.join(os.path.relpath(self.bin_path, self.root).split(os.sep) + [self.name])
+    vdf_content = '"Metamod Plugin"\n{\n'
+    vdf_content += f'\t"alias"\t"{self.name.lower()}"\n'
+    vdf_content += f'\t"file"\t"{plugin_file}"\n'
+    vdf_content += '}'
+    builder.AddOutputFile(os.path.join(self.metamod_path, f'{self.name}.vdf'), vdf_content.encode('utf8'))
+
+  def addBinary(self, binary):
+    (_, plugin_bin_name) = os.path.split(binary.path)
+    plugin_bin_ext = os.path.splitext(plugin_bin_name)[1]
+    builder.AddCopy(binary, os.path.join(self.bin_path, self.name + plugin_bin_ext))
+
+# Binaries are named <Name>.<sdk>.<ext>.
+for task in MMSPlugin.binaries:
+  binary_filename = os.path.splitext(os.path.basename(task.binary.path))[0]
+  (name, sdk_name) = binary_filename.rsplit('.', 1)
+  for sdk_target in MMSPlugin.sdk_targets:
+    if sdk_target.sdk['name'] != sdk_name:
+      continue
+    package = SDKPackage(sdk_target.cxx, sdk_name, name)
+    package.addBinary(task.binary)
+    if task.debug and sdk_target.cxx.target.platform == 'windows':
+      package.addBinary(task.debug)

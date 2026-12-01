@@ -1,0 +1,34 @@
+# The engine-free logic of ONE built-in module and its tests, without hl2sdk or Metamod. Run from connect/:
+#
+#   make -f ext/Makefile.tests SRC=modules/stats/metamod && modules/stats/metamod/build-tests/flute_tests
+#   make -f ext/Makefile.tests SRC=modules/stats/metamod noexcept-check
+#
+# SRC holds <name>.cpp (logic), test_<name>.cpp and plugin.cpp (the Metamod layer, built only by AMBuild).
+
+CXX      ?= c++
+CXXFLAGS ?= -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror
+BRIDGE   := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))..)
+SRC      ?= metamod
+OUT      ?= $(SRC)/build-tests
+INCLUDES  = -I$(BRIDGE)/metamod/src -I$(BRIDGE)/metamod/include -I$(BRIDGE)/metamod/vendor/json \
+            -I$(BRIDGE)/metamod/vendor/doctest -I$(BRIDGE)/ext/Shared/native
+
+# What AMBuilder links in for the module, minus plugin.cpp.
+LOGIC = $(BRIDGE)/metamod/src/core/text.cpp $(BRIDGE)/metamod/src/core/util.cpp \
+        $(BRIDGE)/ext/Shared/native/integrations.cpp \
+        $(foreach f,$(filter-out %/plugin.cpp,$(wildcard $(SRC)/*.cpp)),$(if $(filter test_%,$(notdir $(f))),,$(f)))
+TESTS = $(wildcard $(SRC)/test_*.cpp) $(BRIDGE)/metamod/tests/test_main.cpp
+
+# ponytail: one compiler call, no objects - six small files; split into objects if that gets slow.
+$(OUT)/flute_tests: $(LOGIC) $(TESTS)
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -o $@ $(LOGIC) $(TESTS)
+
+# The game build is c++20 with -fno-exceptions, where nlohmann/json aborts instead of throwing.
+GAMEFLAGS ?= -std=c++20 -fno-exceptions -fsyntax-only -Wall -Wextra -Werror -DJSON_USE_IMPLICIT_CONVERSIONS=0
+
+noexcept-check:
+	@for f in $(LOGIC); do $(CXX) $(GAMEFLAGS) $(INCLUDES) $$f || exit 1; done
+	@echo "the module's logic compiles as the game build does (c++20, -fno-exceptions)"
+
+.PHONY: noexcept-check

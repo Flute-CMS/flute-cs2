@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Platform-agnostic: no CounterStrikeSharp, no SwiftlyS2 in here. Everything that touches the
+       engine goes through IDemoHost, so the recorder and the uploader are tested on any machine. -->
+  <PropertyGroup>
+    <RootNamespace>Demos.Core</RootNamespace>
+    <AssemblyName>Demos.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Demos.Core.Tests" />
+    <!-- The GameLink signature, the same file FluteCS2Connect builds: one formula for both plugins. -->
+    <Compile Include="../../../connect/core/FluteConnect.Core/Http/RequestSigner.cs" Link="RequestSigner.cs" />
+  </ItemGroup>
+</Project>

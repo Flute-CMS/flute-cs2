@@ -1,0 +1,11 @@
+{
+    "name": "FluteCS2Connect",
+    "alias": "flutecs2connect",
+    "display_name": "FluteCS2Connect",
+    "description": "Connects a CS2 server to a Flute CMS site (GameLink)",
+    "author": "Flute CMS",
+    "url": "https://github.com/Flute-CMS/flute-cs2",
+    "log_tag": "FluteCS2Connect",
+    "license": "GPL-3.0-or-later",
+    "version": "{{parsed-version}}"
+}

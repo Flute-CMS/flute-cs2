@@ -1,0 +1,379 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Container jobs would run steps with sh.
+defaults:
+  run:
+    shell: bash
+
+# Every input is pinned: actions and source trees by commit, containers by digest, NuGet packages by
+# packages.lock.json (version + content hash, restored in locked mode).
+env:
+  RestoreLockedMode: 'true'
+  # Metamod:Source with KHook (plugin API 18): servers refuse API 17 builds. Connect and Demos load
+  # side by side only when both are built against it.
+  MMS_REF: c5cad5a2f8f132fe6fd4fb49ae9b7df7254db7c3
+  # CS2 1.42.0.1 added a virtual slot before ISource2Server::GameFrame.
+  S2SDK_REF: 64de8f6101e0697d935ff607b2da4e7dd3bc94c7
+  HL2SDK_MANIFESTS_REF: fbc3a1187c86d0666d82c7ab3e90b5841d604604
+  SCHEMAENTITY_REF: e7965b3c83ec684d44584ee6457c5482ee5d9db1
+  AMBUILD_REF: 5b0aa725beef33c9cf6a1b00659a010c3d9120d3
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Every plugin reports the number it was built with; a tag that disagrees with the sources fails here.
+      - id: v
+        run: |
+          set -euo pipefail
+          c=$(grep -oP '(?<=<Version>)[^<]+' connect/Directory.Build.props)
+          d=$(grep -oP '(?<=<Version>)[^<]+' demos/Directory.Build.props)
+          m=$(grep -oP 'GetVersion\(\) *\{ *return "\K[^"]+' demos/demos.cpp)
+          [ "$c" = "$d" ] && [ "$c" = "$m" ] || { echo "::error::versions differ: connect $c, demos $d, demos.cpp $m"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            [ "${GITHUB_REF_NAME#v}" = "$c" ] || { echo "::error::tag $GITHUB_REF_NAME, sources $c"; exit 1; }
+          fi
+          echo "version=$c" >> "$GITHUB_OUTPUT"
+
+  dotnet:
+    name: CounterStrikeSharp + SwiftlyS2
+    needs: version
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/dotnet/sdk@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 # 10.0
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: apt-get update -qq && apt-get install -y -qq unzip
+      # Tests of the bridge, of every built-in module and of Demos gate the build; a warning fails it.
+      - run: bash connect/build.sh
+      - run: bash demos/build.sh
+      - name: Name and check the archives
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "connect/dist/FluteCS2Connect_cssharp_$V.zip" "dist/flute-cs2-css-$V.zip"
+          cp "connect/dist/FluteCS2Connect_swiftly_$V.zip" "dist/flute-cs2-swiftly-$V.zip"
+          cp "demos/dist/Demos_cssharp_$V.zip" "dist/flute-cs2-demos-css-$V.zip"
+          cp "demos/dist/Demos_swiftly_$V.zip" "dist/flute-cs2-demos-swiftly-$V.zip"
+          for zip in dist/*.zip; do
+            unzip -l "$zip" > listing.txt
+            cat listing.txt
+            # The framework brings its own assemblies: a copy next to the plugin breaks type identity.
+            if grep -q -E 'CounterStrikeSharp.API.dll|SwiftlyS2.Shared.dll' listing.txt; then echo "::error::framework assembly in $zip"; exit 1; fi
+            # The config holds the server token and is written on first start.
+            if grep -q -E 'config.json|Demos.json' listing.txt; then echo "::error::config in $zip"; exit 1; fi
+          done
+          for zip in dist/flute-cs2-css-*.zip dist/flute-cs2-swiftly-*.zip; do
+            unzip -l "$zip" | grep FluteConnect.Api.dll > /dev/null || { echo "::error::FluteConnect.Api.dll missing in $zip"; exit 1; }
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dotnet
+          path: dist/*.zip
+          if-no-files-found: error
+
+  native-tests:
+    name: Metamod logic (tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # AMBuild reads build scripts in the locale's encoding: one non-ASCII byte breaks configure.
+      - name: Build scripts are ASCII
+        run: |
+          if grep -nP '[^\x00-\x7F]' connect/metamod/{AMBuildScript,AMBuilder,PackageScript,configure.py} demos/{AMBuildScript,AMBuilder,PackageScript,configure.py}; then
+            echo "::error::non-ASCII byte in a build script"; exit 1
+          fi
+      - name: Bridge
+        working-directory: connect/metamod
+        run: |
+          make -f Makefile.tests -j"$(nproc)"
+          ./build-tests/flute_tests
+          make -f Makefile.tests noexcept-check
+          make -f Makefile.tests sources-check
+      - name: Built-in modules
+        working-directory: connect
+        run: |
+          set -e
+          for m in modules/*/metamod; do
+            make -f ext/Makefile.tests SRC="$m"
+            "$m/build-tests/flute_tests"
+            make -f ext/Makefile.tests SRC="$m" noexcept-check
+          done
+
+  # Linux builds in the Steam Runtime 3 container: the ABI a CS2 dedicated server loads. A Metamod .vdf
+  # names one platform's binary, so each OS gets its own archive.
+  metamod-connect:
+    name: Connect for Metamod (SteamRT3)
+    needs: [version, native-tests]
+    runs-on: ubuntu-latest
+    container: ghcr.io/source2ze/build-containers@sha256:b7708a61bae72133b08d78c54135f760191bfd6f1ba6c8f36aff991e7530d8fa # steamrt3
+    env:
+      V: ${{ needs.version.outputs.version }}
+      PLUGIN_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/s2sdk
+          ref: ${{ env.S2SDK_REF }}
+          path: deps/hl2sdk-cs2
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/hl2sdk-manifests
+          ref: ${{ env.HL2SDK_MANIFESTS_REF }}
+          path: deps/hl2sdk-manifests
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.MMS_REF }}
+          path: deps/metamod-source
+          submodules: recursive
+      - name: Build
+        working-directory: src/connect/metamod
+        run: |
+          set -eu
+          export HL2SDKCS2="$GITHUB_WORKSPACE/deps/hl2sdk-cs2"
+          mkdir -p build && cd build
+          python3 ../configure.py --enable-optimize --sdks cs2 --hl2sdk-manifests "$GITHUB_WORKSPACE/deps/hl2sdk-manifests" --mms_path "$GITHUB_WORKSPACE/deps/metamod-source"
+          ambuild
+      # Metamod finds the plugin with dlsym("CreateInterface"); a build that hides it passes and never loads.
+      - name: Check and package
+        working-directory: src/connect/metamod/build/package/cs2
+        run: |
+          set -eu
+          so=addons/FluteCS2Connect/bin/linuxsteamrt64/FluteCS2Connect.so
+          nm -D --defined-only "$so" | grep -w CreateInterface > /dev/null || { echo "::error::$so does not export CreateInterface"; exit 1; }
+          grep -a -q -F "$V" "$so" || { echo "::error::$so does not carry version $V"; exit 1; }
+          test -f addons/metamod/FluteCS2Connect.vdf
+          [ -z "$(find . -name config.json)" ] || { echo "::error::config.json in the package"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -qr "$GITHUB_WORKSPACE/dist/flute-cs2-metamod-linux-$V.zip" addons
+          unzip -l "$GITHUB_WORKSPACE/dist/flute-cs2-metamod-linux-$V.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: metamod-connect
+          path: dist/*.zip
+          if-no-files-found: error
+
+  metamod-demos:
+    name: Demos for Metamod
+    needs: version
+    runs-on: ubuntu-latest
+    container: ghcr.io/source2ze/build-containers@sha256:b7708a61bae72133b08d78c54135f760191bfd6f1ba6c8f36aff991e7530d8fa
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/s2sdk
+          ref: ${{ env.S2SDK_REF }}
+          path: deps/hl2sdk-cs2
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.MMS_REF }}
+          path: deps/metamod-source
+          submodules: recursive
+      # demos/AMBuildScript looks for SchemaEntity next to the plugin's folder.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pisex/SchemaEntity
+          ref: ${{ env.SCHEMAENTITY_REF }}
+          path: src/SchemaEntity
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/ambuild
+          ref: ${{ env.AMBUILD_REF }}
+          path: deps/ambuild
+      - name: Build
+        run: |
+          set -eu
+          export PYTHONPATH="$GITHUB_WORKSPACE/deps/ambuild"
+          bash src/demos/prepare-schemaentity.sh src/SchemaEntity
+          mkdir -p src/demos/build && cd src/demos/build
+          python3 ../configure.py -s cs2 --targets x86_64 --enable-optimize \
+            --hl2sdk-manifests="$GITHUB_WORKSPACE/deps/metamod-source/hl2sdk-manifests" \
+            --mms_path="$GITHUB_WORKSPACE/deps/metamod-source" --hl2sdk-root="$GITHUB_WORKSPACE/deps"
+          ambuild
+      - name: Check and package
+        working-directory: src/demos/build/package
+        run: |
+          set -eu
+          so=addons/demos/demos.so
+          nm -D --defined-only "$so" | grep -w CreateInterface > /dev/null || { echo "::error::$so does not export CreateInterface"; exit 1; }
+          grep -a -q -x -F "$V" <(strings "$so") || { echo "::error::$so does not carry version $V"; exit 1; }
+          test -f addons/metamod/demos.vdf
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -qr "$GITHUB_WORKSPACE/dist/flute-cs2-demos-metamod-linux-$V.zip" addons
+          unzip -l "$GITHUB_WORKSPACE/dist/flute-cs2-demos-metamod-linux-$V.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: metamod-demos
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # MSVC on the Windows runner. AMBuild runs from its pinned checkout (PYTHONPATH), so nothing comes from PyPI.
+  metamod-connect-windows:
+    name: Connect for Metamod (Windows)
+    needs: [version, native-tests]
+    runs-on: windows-2022
+    env:
+      V: ${{ needs.version.outputs.version }}
+      PLUGIN_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/s2sdk
+          ref: ${{ env.S2SDK_REF }}
+          path: deps/hl2sdk-cs2
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/hl2sdk-manifests
+          ref: ${{ env.HL2SDK_MANIFESTS_REF }}
+          path: deps/hl2sdk-manifests
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.MMS_REF }}
+          path: deps/metamod-source
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/ambuild
+          ref: ${{ env.AMBUILD_REF }}
+          path: deps/ambuild
+      - name: Build
+        working-directory: src/connect/metamod
+        run: |
+          set -eu
+          export PYTHONPATH="$GITHUB_WORKSPACE/deps/ambuild" HL2SDKCS2="$GITHUB_WORKSPACE/deps/hl2sdk-cs2"
+          mkdir -p build && cd build
+          python ../configure.py --enable-optimize --sdks cs2 --hl2sdk-manifests "$GITHUB_WORKSPACE/deps/hl2sdk-manifests" --mms_path "$GITHUB_WORKSPACE/deps/metamod-source"
+          python -c "from ambuild2.run import cli_run; cli_run()"
+      - name: Check and package
+        working-directory: src/connect/metamod/build/package/cs2
+        run: |
+          set -eu
+          dll=addons/FluteCS2Connect/bin/win64/FluteCS2Connect.dll
+          python "$GITHUB_WORKSPACE/src/.github/pe_exports.py" "$dll" CreateInterface
+          grep -a -q -F "$V" "$dll" || { echo "::error::$dll does not carry version $V"; exit 1; }
+          grep -q 'addons/FluteCS2Connect/bin/win64/FluteCS2Connect' addons/metamod/FluteCS2Connect.vdf
+          [ -z "$(find . -name config.json)" ] || { echo "::error::config.json in the package"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          python -c "import shutil, sys; shutil.make_archive(sys.argv[1], 'zip', '.', 'addons')" "$GITHUB_WORKSPACE/dist/flute-cs2-metamod-windows-$V"
+          python -c "import zipfile, sys; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep='\n')" "$GITHUB_WORKSPACE/dist/flute-cs2-metamod-windows-$V.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: metamod-connect-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  metamod-demos-windows:
+    name: Demos for Metamod (Windows)
+    needs: version
+    runs-on: windows-2022
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: src
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/s2sdk
+          ref: ${{ env.S2SDK_REF }}
+          path: deps/hl2sdk-cs2
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.MMS_REF }}
+          path: deps/metamod-source
+          submodules: recursive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pisex/SchemaEntity
+          ref: ${{ env.SCHEMAENTITY_REF }}
+          path: src/SchemaEntity
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: alliedmodders/ambuild
+          ref: ${{ env.AMBUILD_REF }}
+          path: deps/ambuild
+      - name: Build
+        run: |
+          set -eu
+          export PYTHONPATH="$GITHUB_WORKSPACE/deps/ambuild"
+          bash src/demos/prepare-schemaentity.sh src/SchemaEntity
+          mkdir -p src/demos/build && cd src/demos/build
+          python ../configure.py -s cs2 --targets x86_64 --enable-optimize \
+            --hl2sdk-manifests="$GITHUB_WORKSPACE/deps/metamod-source/hl2sdk-manifests" \
+            --mms_path="$GITHUB_WORKSPACE/deps/metamod-source" --hl2sdk-root="$GITHUB_WORKSPACE/deps"
+          python -c "from ambuild2.run import cli_run; cli_run()"
+      - name: Check and package
+        working-directory: src/demos/build/package
+        run: |
+          set -eu
+          dll=addons/demos/demos.dll
+          python "$GITHUB_WORKSPACE/src/.github/pe_exports.py" "$dll" CreateInterface
+          grep -a -q -F "$V" "$dll" || { echo "::error::$dll does not carry version $V"; exit 1; }
+          grep -q 'addons/demos/demos"' addons/metamod/demos.vdf
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          python -c "import shutil, sys; shutil.make_archive(sys.argv[1], 'zip', '.', 'addons')" "$GITHUB_WORKSPACE/dist/flute-cs2-demos-metamod-windows-$V"
+          python -c "import zipfile, sys; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep='\n')" "$GITHUB_WORKSPACE/dist/flute-cs2-demos-metamod-windows-$V.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: metamod-demos-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # Upload only: the archives are the ones the jobs above built and checked.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, dotnet, metamod-connect, metamod-demos, metamod-connect-windows, metamod-demos-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: All eight archives
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          for n in css swiftly metamod-linux metamod-windows demos-css demos-swiftly demos-metamod-linux demos-metamod-windows; do test -f "dist/flute-cs2-$n-$V.zip"; done
+          ls -la dist
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

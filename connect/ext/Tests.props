@@ -1,0 +1,24 @@
+<Project>
+  <!-- Tests of one extension, imported as $(FluteBridge)ext/Tests.props by a project next to the extension's
+       core/: its logic against a recording IFluteConnect (Shared/testing/FakeApi.cs), and against the real
+       bridge core with a fake site (FakeSite.cs, the bridge's FakeHost.cs). No game, no network. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Test names read as sentences; analyzers' naming/async rules fight xunit idioms. -->
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1861;CA1307;CA1309;CA1310;CA2234;CA2000</NoWarn>
+    <_Ext>$(MSBuildThisFileDirectory)</_Ext>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../core/**/*.cs" LinkBase="core" />
+    <Compile Include="$(_Ext)Shared/*.cs;$(_Ext)Shared/testing/*.cs" LinkBase="shared" />
+    <Compile Include="$(_Ext)../core/FluteConnect.Core.Tests/FakeHost.cs" Link="shared/FakeHost.cs" />
+    <!-- The core brings FluteConnect.Api and Placeholders, which a plugin compiles in from source. -->
+    <ProjectReference Include="$(_Ext)../core/FluteConnect.Core/FluteConnect.Core.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

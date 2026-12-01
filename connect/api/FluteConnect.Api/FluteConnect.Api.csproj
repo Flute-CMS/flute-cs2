@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The contract between the bridge and its extensions, and nothing else: no logic, no dependencies.
+       On a server there is exactly ONE copy of this assembly (counterstrikesharp/shared/FluteConnect.Api,
+       swiftlys2 resources/exports) - a second copy next to an extension is a different IFluteConnect type. -->
+  <PropertyGroup>
+    <RootNamespace>FluteConnect.Api</RootNamespace>
+    <AssemblyName>FluteConnect.Api</AssemblyName>
+  </PropertyGroup>
+</Project>

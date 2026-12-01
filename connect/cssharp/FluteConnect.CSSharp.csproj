@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>FluteConnect.CSSharp</RootNamespace>
+    <!-- The DLL name is the plugin name CounterStrikeSharp shows (css_plugins list). -->
+    <AssemblyName>FluteCS2Connect</AssemblyName>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Built against the MINIMUM supported CounterStrikeSharp (1.0.369 = first .NET 10 build), so the
+         compiler proves no newer API is used. Must equal [MinimumApiVersion] in FluteCS2ConnectPlugin.cs.
+         The host provides the assembly at runtime: never ship a second copy next to the plugin. -->
+    <PackageReference Include="CounterStrikeSharp.API" Version="1.0.369" ExcludeAssets="runtime" PrivateAssets="all" />
+    <ProjectReference Include="../core/FluteConnect.Core/FluteConnect.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The built-in modules: their logic, what they share, and their CounterStrikeSharp side. -->
+  <ItemGroup>
+    <Compile Include="../modules/*/core/*.cs;../modules/*/cssharp/*.cs" LinkBase="modules" />
+    <Compile Include="../ext/Shared/*.cs" LinkBase="shared" />
+  </ItemGroup>
+
+  <!-- Release: lay files out as on the game server and zip. config.json is NOT shipped — it holds the
+       server token and is created on first start. -->
+  <Target Name="PackageRelease" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <_Root>$(TargetDir)package/</_Root>
+      <_PluginDir>$(_Root)addons/counterstrikesharp/plugins/FluteCS2Connect/</_PluginDir>
+      <_Zip>$(MSBuildThisFileDirectory)../dist/FluteCS2Connect_cssharp_$(Version).zip</_Zip>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PluginFiles Include="$(TargetDir)FluteCS2Connect.dll;$(TargetDir)FluteCS2Connect.pdb;$(TargetDir)FluteCS2Connect.deps.json;$(TargetDir)FluteConnect.Core.dll;$(TargetDir)FluteConnect.Core.pdb" />
+    </ItemGroup>
+    <ItemGroup>
+      <_Docs Include="$(MSBuildThisFileDirectory)../../docs/connect/*.md" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_Root)" />
+    <Copy SourceFiles="@(_PluginFiles)" DestinationFolder="$(_PluginDir)" />
+    <!-- One copy for the bridge and every extension: CounterStrikeSharp loads shared/<Name>/<Name>.dll into the
+         context all plugins see. A copy next to a plugin would be a different IFluteConnect type. -->
+    <Copy SourceFiles="$(TargetDir)FluteConnect.Api.dll" DestinationFolder="$(_Root)addons/counterstrikesharp/shared/FluteConnect.Api/" />
+    <Copy SourceFiles="@(_Docs)" DestinationFolder="$(_PluginDir)docs/" />
+    <MakeDir Directories="$(MSBuildThisFileDirectory)../dist" />
+    <Delete Files="$(_Zip)" />
+    <ZipDirectory SourceDirectory="$(_Root)" DestinationFile="$(_Zip)" />
+    <Message Importance="high" Text="Packaged $(_Zip)" />
+  </Target>
+
+</Project>

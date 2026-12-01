@@ -1,0 +1,51 @@
+# Core checks without hl2sdk, Metamod or cs2-menus. Everything that knows about the engine lives
+# in src/mm and is built only by CI (hl2sdk does not build on macOS at all).
+# Layout and the noexcept/sources checks are adapted from ConnectHistoryCS2 (GPL-3.0).
+#
+#   make -f Makefile.tests -j8 && ./build-tests/flute_tests
+
+CXX      ?= c++
+CXXFLAGS ?= -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror
+INCLUDES  = -Isrc -Iinclude -Ivendor/json -Ivendor/doctest -I$(SHARED)
+
+OUT       = build-tests
+BIN       = $(OUT)/flute_tests
+
+CORE_SRC  = $(wildcard src/core/*.cpp)
+TEST_SRC  = $(wildcard tests/*.cpp)
+# What every extension plugin compiles in. The extensions and their tests live in their own
+# repositories (ext/Makefile.tests builds them there); here it is only checked to compile.
+SHARED    = ../ext/Shared/native
+OBJ       = $(patsubst %.cpp,$(OUT)/%.o,$(CORE_SRC) $(TEST_SRC))
+
+all: $(BIN)
+
+$(BIN): $(OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJ)
+
+# -MMD -MP: an object depends on the headers it includes, so a changed struct rebuilds its users.
+$(OUT)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
+
+-include $(OBJ:.o=.d)
+
+# The game build uses -fno-exceptions (like all of hl2sdk) and c++20; the tests need exceptions
+# (doctest) and build as c++17. In -fno-exceptions mode nlohmann/json aborts instead of throwing,
+# which is why src/core goes through util.h - this pass proves the core compiles that way.
+GAMEFLAGS ?= -std=c++20 -fno-exceptions -fsyntax-only -Wall -Wextra -Werror -DJSON_USE_IMPLICIT_CONVERSIONS=0
+
+noexcept-check:
+	@for f in $(CORE_SRC) $(wildcard $(SHARED)/*.cpp); do $(CXX) $(GAMEFLAGS) $(INCLUDES) $$f || exit 1; done
+	@echo "the core and what extensions share compile as the game build does (c++20, -fno-exceptions)"
+
+# AMBuilder lists core sources by hand while the tests take them by wildcard; a file forgotten
+# there builds here and fails only in the game build, minutes later.
+sources-check:
+	@for f in $(CORE_SRC); do grep -q "'$$f'" AMBuilder || { echo "AMBuilder does not build $$f"; exit 1; }; done
+	@echo "AMBuilder builds every core source"
+
+clean:
+	rm -rf $(OUT)
+
+.PHONY: all clean noexcept-check sources-check

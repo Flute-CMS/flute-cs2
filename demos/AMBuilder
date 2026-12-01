@@ -1,0 +1,35 @@
+# vim: set sts=2 ts=8 sw=2 tw=99 et ft=python: 
+import os
+
+for sdk_target in MMSPlugin.sdk_targets:
+  sdk = sdk_target.sdk
+  cxx = sdk_target.cxx
+
+  if cxx.behavior == 'gcc':
+    cxx.cxxflags += ['-Wno-invalid-offsetof']
+  binary = MMSPlugin.HL2Library(builder, cxx, MMSPlugin.plugin_name, sdk)
+
+  binary.custom = [builder.tools.Protoc(protoc = sdk_target.protoc, sources = [
+    os.path.join(sdk['path'], 'common', 'network_connection.proto')
+  ])]
+  
+  binary.compiler.cxxincludes += [
+    os.path.join(builder.sourcePath, 'include'),
+    os.path.join(builder.sourcePath, '..', 'SchemaEntity'),
+    # The GameLink signature shared with FluteCS2Connect (link_signature.h).
+    os.path.join(builder.sourcePath, '..', 'connect', 'metamod', 'src'),
+  ]
+
+  binary.sources += [
+    'demos.cpp',
+    os.path.join('..', 'SchemaEntity', 'schemasystem.cpp'),
+    os.path.join('..', 'connect', 'metamod', 'src', 'core', 'crypto.cpp'),
+  ]
+
+  # Steam HTTP resolves at load time on Linux (the server has libsteam_api.so loaded); MSVC needs the import library.
+  if binary.compiler.target.platform == 'windows':
+    binary.compiler.postlink += [os.path.join(sdk['path'], 'lib', 'public', 'win64', 'steam_api64.lib')]
+
+  nodes = builder.Add(binary)
+  MMSPlugin.binaries += [nodes]
+    

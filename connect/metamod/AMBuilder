@@ -1,0 +1,80 @@
+# vim: set sts=2 ts=8 sw=2 tw=99 et ft=python:
+#
+# Plugin sources. Structure adapted from ConnectHistoryCS2 (GPL-3.0).
+#
+# src/core is built both here and by Makefile.tests - the same core, without the
+# SDK in the second case. Everything that knows about the engine lives in src/mm.
+#
+# KEEP THIS FILE ASCII-ONLY (see the note in AMBuildScript).
+import os
+
+# One plugin: the bridge and the modules built into it (../modules/*/metamod: <name>.cpp is the
+# engine-free logic, plugin.cpp its Metamod side, test_*.cpp its tests, not built here), with what
+# the modules share.
+import glob
+modules = ['../ext/Shared/native/integrations.cpp']
+for folder in sorted(glob.glob(os.path.join(builder.currentSourcePath, '..', 'modules', '*', 'metamod'))):
+  modules += [s for s in sorted(glob.glob(os.path.join(folder, '*.cpp'))) if not os.path.basename(s).startswith('test_')]
+plugins = {
+  MMSPlugin.metadata['name']: [
+    # Core: knows no engine, covered by tests on any machine
+    'src/core/config.cpp',
+    'src/core/connector.cpp',
+    'src/core/crypto.cpp',
+    'src/core/executor.cpp',
+    'src/core/extensions.cpp',
+    'src/core/http.cpp',
+    'src/core/menu.cpp',
+    'src/core/state.cpp',
+    'src/core/text.cpp',
+    'src/core/util.cpp',
+    'src/core/whitelist.cpp',
+
+    # Metamod layer: the only place that talks to the engine and to cs2-menus
+    'src/mm/mm_host.cpp',
+    'src/mm/plugin.cpp',
+    'src/mm/scoreboard.cpp',
+  ] + modules,
+}
+
+
+for sdk_target in MMSPlugin.sdk_targets:
+  sdk = sdk_target.sdk
+  cxx = sdk_target.cxx
+
+  # eiface.h - which ISmmPlugin.h pulls in - includes network_connection.pb.h, and
+  # the Source 2 SDK ships those only as .proto files, so protoc runs first. The
+  # list mirrors CS2Fixes/ConnectHistoryCS2: the generated headers include each
+  # other, and a missing one surfaces as "file not found" three levels deep.
+  protos = [
+    os.path.join(sdk['path'], 'common', 'valveextensions.proto'),
+    os.path.join(sdk['path'], 'common', 'network_connection.proto'),
+    os.path.join(sdk['path'], 'common', 'source2_steam_stats.proto'),
+    os.path.join(sdk['path'], 'common', 'netmessages.proto'),
+    os.path.join(sdk['path'], 'common', 'networkbasetypes.proto'),
+    os.path.join(sdk['path'], 'common', 'engine_gcmessages.proto'),
+    os.path.join(sdk['path'], 'gcsdk', 'steammessages.proto'),
+    os.path.join(sdk['path'], 'gcsdk', 'gcsdk_gcmessages.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'gameevents.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'te.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'usercmd.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'usermessages.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'cs', 'cs_gameevents.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'cs', 'cs_usercmd.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'cstrike15', 'cstrike15_gcmessages.proto'),
+    os.path.join(sdk['path'], 'game', 'shared', 'cstrike15', 'cstrike15_usermessages.proto'),
+    os.path.join(sdk['path'], 'networksystem', 'networksystem_protomessages.proto'),
+  ]
+
+  for name, sources in plugins.items():
+    binary = MMSPlugin.HL2Library(builder, cxx, f'{name}.{sdk["name"]}', sdk)
+    binary.sources += sources
+
+    protoc_builder = builder.tools.Protoc(protoc = sdk_target.protoc, sources = protos)
+    protoc_builder.protoc.includes += [
+      os.path.join(sdk['path'], 'gcsdk'),
+    ]
+    binary.custom = [protoc_builder]
+
+    nodes = builder.Add(binary)
+    MMSPlugin.binaries += [nodes]

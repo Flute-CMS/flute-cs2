@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Demos.CSSharp</RootNamespace>
+    <!-- The DLL name is the plugin name CounterStrikeSharp shows (css_plugins list): plugins/Demos/Demos.dll. -->
+    <AssemblyName>Demos</AssemblyName>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Built against the MINIMUM supported CounterStrikeSharp (1.0.369 = first .NET 10 build), so the
+         compiler proves no newer API is used. Must equal [MinimumApiVersion] in DemosPlugin.cs.
+         The host provides the assembly at runtime: never ship a second copy next to the plugin. -->
+    <PackageReference Include="CounterStrikeSharp.API" Version="1.0.369" ExcludeAssets="runtime" PrivateAssets="all" />
+    <ProjectReference Include="../core/Demos.Core/Demos.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Release: lay files out as on the game server and zip. Demos.json is NOT shipped — it holds the
+       upload token and is created on first start. -->
+  <Target Name="PackageRelease" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <_Root>$(TargetDir)package/</_Root>
+      <_PluginDir>$(_Root)addons/counterstrikesharp/plugins/Demos/</_PluginDir>
+      <_Zip>$(MSBuildThisFileDirectory)../dist/Demos_cssharp_$(Version).zip</_Zip>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PluginFiles Include="$(TargetDir)Demos.dll;$(TargetDir)Demos.pdb;$(TargetDir)Demos.deps.json;$(TargetDir)Demos.Core.dll;$(TargetDir)Demos.Core.pdb" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_Root)" />
+    <Copy SourceFiles="@(_PluginFiles)" DestinationFolder="$(_PluginDir)" />
+    <MakeDir Directories="$(MSBuildThisFileDirectory)../dist" />
+    <Delete Files="$(_Zip)" />
+    <ZipDirectory SourceDirectory="$(_Root)" DestinationFile="$(_Zip)" />
+    <Message Importance="high" Text="Packaged $(_Zip)" />
+  </Target>
+
+</Project>
