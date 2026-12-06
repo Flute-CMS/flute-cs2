@@ -130,7 +130,7 @@ public sealed class FluteCS2ConnectPlugin(ISwiftlyCore core) : BasePlugin(core)
 
             if (ctx.Args.Length < 2)
             {
-                ctx.Reply("Usage: sw_flute_setup <site url> <server token>");
+                ctx.Reply("Usage: sw_flute_setup your-site.com flute_srv_... (the site without https://: the console drops everything after //)");
                 return;
             }
 

@@ -43,6 +43,18 @@ public class ConnectorTests
     }
 
     [Fact]
+    public async Task Setup_takes_the_site_without_a_scheme()
+    {
+        var host = new FakeHost();
+        var configDir = Path.Combine(host.DataDirectory, "cfg");
+        await using var flute = new FluteConnector(host, configDir, "9.9.9", new FakeSite());
+
+        Assert.Contains("//", flute.Setup("https:", "flute_srv_x", _ => { }));
+        Assert.StartsWith("Saved", flute.Setup("site.test/", "flute_srv_x", _ => { }));
+        Assert.Equal("https://site.test", ConfigStore.Load(configDir, out _).Url);
+    }
+
+    [Fact]
     public async Task Syncs_executes_and_acks()
     {
         var host = new FakeHost();

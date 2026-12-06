@@ -62,9 +62,9 @@ C++. Все три работают с одним и тем же API GameLink с
 
    | Платформа | Команда |
    |---|---|
-   | CounterStrikeSharp | `css_flute_setup https://ваш-сайт.ru flute_srv_…` |
-   | SwiftlyS2 | `sw_flute_setup https://ваш-сайт.ru flute_srv_…` |
-   | Metamod | `mm_flute_setup https://ваш-сайт.ru flute_srv_…` |
+   | CounterStrikeSharp | `css_flute_setup "https://ваш-сайт.ru" flute_srv_…` |
+   | SwiftlyS2 | `sw_flute_setup "https://ваш-сайт.ru" flute_srv_…` |
+   | Metamod | `mm_flute_setup "https://ваш-сайт.ru" flute_srv_…` |
 
    Через несколько секунд появится `Connected to … (server #N)`. `*_flute_status` показывает состояние связи и
    строку `Extensions: …` с модулями, которые зарегистрировали действия, группы или данные синхронизации
@@ -373,6 +373,7 @@ FluteCS2Connect, с `match_id` и `round`:
 | Признак (`*_flute_status` → Last error) | Причина и что делать |
 |---|---|
 | `Site: not configured` | Выполните `*_flute_setup <url> <токен>` в консоли сервера. |
+| `Usage: …_flute_setup` или `Unknown command 'https'` | Консоль отрезала всё после `//`. Возьмите адрес в кавычки или напишите его без `https://`: `css_flute_setup ваш-сайт.ru flute_srv_…`. |
 | `the site does not know this server's key` | Токен сброшен или отозван. Возьмите новый в админке и выполните setup заново. |
 | `unsigned_answer` | В ответе нет верной подписи. Из такого ответа ничего не исполняется. |
 | `signature rejected` | Часы сервера расходятся с сайтом больше чем на 60 с. |

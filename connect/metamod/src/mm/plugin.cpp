@@ -109,7 +109,7 @@ void RegisterConsoleCommands() {
         }
         const auto args = Tokens(content != nullptr ? content : "");
         if (args.size() < 3) {
-            Reply(slot, "Usage: mm_flute_setup <site url> <server token>");
+            Reply(slot, "Usage: mm_flute_setup your-site.com flute_srv_... (the site without https://: the console drops everything after //)");
             return true;
         }
         Reply(slot, g_connector->Setup(args[1], args[2], [slot](const std::string& result) { Reply(slot, result); }));

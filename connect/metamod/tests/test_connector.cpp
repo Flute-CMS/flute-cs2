@@ -389,7 +389,8 @@ TEST_CASE("setup validates input and reports the first sync") {
     CHECK(r.connector.Setup("ftp://x", kToken, nullptr).find("https://") != std::string::npos);
     CHECK(r.connector.Setup("http://x.test", kToken, nullptr).find("allow_insecure_http") != std::string::npos);
     CHECK(r.connector.Setup("https://x.test", "abc", nullptr).find("flute_srv_") != std::string::npos);
-    CHECK(r.connector.Setup("https://new.test/", kToken, [&](const std::string& m) { reported = m; }).find("Saved") == 0);
+    CHECK(r.connector.Setup("https:", kToken, nullptr).find("//") != std::string::npos);
+    CHECK(r.connector.Setup("new.test/", kToken, [&](const std::string& m) { reported = m; }).find("Saved") == 0);
     r.connector.Tick();
     REQUIRE(r.host.http.size() == 1);
     CHECK(r.host.http[0].request.url == "https://new.test/api/v1/link/sync");

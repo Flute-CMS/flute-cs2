@@ -128,6 +128,8 @@ public sealed class FluteConnector : IPlayerFeedback, IAsyncDisposable
     {
         url = url.Trim().TrimEnd('/');
         token = token.Trim();
+        if (url.TrimEnd(':').ToLowerInvariant() is "https" or "http") return "The console drops everything after //: type the site without https:// or in quotes";
+        if (!url.Contains("://", StringComparison.Ordinal)) url = "https://" + url;
         var config = ConfigStore.Load(_configDir, out var error);
         if (error is not null) return $"config.json is broken, fix it first: {error}";
         if (ConnectConfig.CheckUrl(url, config.AllowInsecureHttp) is { } problem) return problem;

@@ -67,7 +67,7 @@
 3. Запустите сервер и выполните в консоли сервера (`sw_flute_setup` в SwiftlyS2, `mm_flute_setup` в Metamod):
 
    ```
-   css_flute_setup https://ваш-сайт.example flute_srv_xxxxxxxx
+   css_flute_setup "https://ваш-сайт.example" flute_srv_xxxxxxxx
    ```
 
 4. Через несколько секунд появится `Connected to … (server #N)`. `*_flute_status` показывает состояние связи.

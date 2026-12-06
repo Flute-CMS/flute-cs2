@@ -62,9 +62,9 @@ from source is described in `connect/metamod/README.md`.
 
    | Platform | Command |
    |---|---|
-   | CounterStrikeSharp | `css_flute_setup https://your-site.com flute_srv_…` |
-   | SwiftlyS2 | `sw_flute_setup https://your-site.com flute_srv_…` |
-   | Metamod | `mm_flute_setup https://your-site.com flute_srv_…` |
+   | CounterStrikeSharp | `css_flute_setup "https://your-site.com" flute_srv_…` |
+   | SwiftlyS2 | `sw_flute_setup "https://your-site.com" flute_srv_…` |
+   | Metamod | `mm_flute_setup "https://your-site.com" flute_srv_…` |
 
    Within a few seconds it prints `Connected to … (server #N)`. `*_flute_status` shows the connection and the
    line `Extensions: …` with every module that registered actions, groups or sync data (Sanctions, Privileges).
@@ -373,6 +373,7 @@ The built-in modules use the same API (`connect/modules/*`).
 | Symptom (`*_flute_status` → Last error) | Cause and fix |
 |---|---|
 | `Site: not configured` | Run `*_flute_setup <url> <token>` in the server console. |
+| `Usage: …_flute_setup` or `Unknown command 'https'` | The console dropped everything after `//`. Put the address in quotes or type it without `https://`: `css_flute_setup your-site.com flute_srv_…`. |
 | `the site does not know this server's key` | The token was reset or revoked. Get a new one in the admin panel and run setup again. |
 | `unsigned_answer` | The answer carried no valid signature. Nothing from such an answer is run. |
 | `signature rejected` | The server clock is off by more than 60 s. |

@@ -134,8 +134,11 @@ void Connector::Tick() {
 }
 
 std::string Connector::Setup(const std::string& raw_url, const std::string& raw_token, std::function<void(const std::string&)> report) {
-    const std::string url = StripSlash(Trim(raw_url));
+    std::string url = StripSlash(Trim(raw_url));
     const std::string token = Trim(raw_token);
+    if (const std::string bare = Lower(url); bare == "https" || bare == "https:" || bare == "http" || bare == "http:")
+        return "The console drops everything after //: type the site without https:// or in quotes";
+    if (url.find("://") == std::string::npos) url = "https://" + url;
     std::string error;
     Config config = LoadConfig(config_path_, &error);
     if (!error.empty()) return "config.json is broken, fix it first: " + error;

@@ -67,7 +67,7 @@ Statistics, sanctions, reports and privileges are modules inside the plugin, eac
 3. Start the server and run in the server console (`sw_flute_setup` on SwiftlyS2, `mm_flute_setup` on Metamod):
 
    ```
-   css_flute_setup https://your-site.example flute_srv_xxxxxxxx
+   css_flute_setup "https://your-site.example" flute_srv_xxxxxxxx
    ```
 
 4. Within a few seconds it prints `Connected to … (server #N)`. `*_flute_status` shows the connection.
