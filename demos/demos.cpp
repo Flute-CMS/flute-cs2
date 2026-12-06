@@ -1475,7 +1475,7 @@ void Demos::AllPluginsLoaded()
 
 ///////////////////////////////////////
 const char* Demos::GetLicense()     { return "GPL"; }
-const char* Demos::GetVersion()     { return "1.0.0"; }
+const char* Demos::GetVersion()     { return "1.0.1"; }
 const char* Demos::GetDate()        { return __DATE__; }
 const char* Demos::GetLogTag()      { return "Demos"; }
 const char* Demos::GetAuthor()      { return "FlamesONE"; }
