@@ -99,7 +99,7 @@
 </p>
 
 1. Скачайте `flute-cs2-demos-css-1.0.0.zip`, `flute-cs2-demos-swiftly-1.0.0.zip`, `flute-cs2-demos-metamod-linux-1.0.0.zip` или `flute-cs2-demos-metamod-windows-1.0.0.zip` из [Releases](https://github.com/Flute-CMS/flute-cs2/releases) и распакуйте в `game/csgo/`.
-2. Укажите `site` и `token`: в `addons/configs/demos.ini` для Metamod, в JSON-конфиге плагина (создаётся при первом запуске) для CounterStrikeSharp и SwiftlyS2.
+2. Укажите `site` и `token`: в конфиге, который плагин создаёт при первом запуске: `addons/configs/demos.ini` для Metamod, JSON-конфиг плагина для CounterStrikeSharp и SwiftlyS2.
 3. Перезапустите сервер. Со следующего старта раунда начнётся запись; конец матча или `changelevel` её останавливает и загружает.
 
 Установка, настройки, голос и эксплуатация: [docs/demos](docs/demos/README.ru.md). Протокол загрузки и схема данных: [docs/demos/reference.ru.md](docs/demos/reference.ru.md).

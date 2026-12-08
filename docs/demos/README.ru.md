@@ -66,7 +66,7 @@
 2. Скачайте `flute-cs2-demos-metamod-linux-<v>.zip` (Windows: `-windows-`) со страницы [Releases](https://github.com/Flute-CMS/flute-cs2/releases)
    и распакуйте в `game/csgo/`. В архиве лежит папка `addons/`:
    `addons/demos/demos.so` (`demos.dll` на Windows) и `addons/metamod/demos.vdf`.
-3. Создайте `game/csgo/addons/configs/demos.ini`:
+3. Запустите сервер один раз: появится `game/csgo/addons/configs/demos.ini` с пустыми значениями. Заполните их:
    ```
    "Demos"
    {
@@ -74,6 +74,7 @@
        "token"  "your-secret-key"
    }
    ```
+   На Flute CMS оба значения есть в админке: Серверы → ваш сервер → вкладка «Демки».
 4. Перезапустите сервер (или `meta load addons/demos/demos`). Проверка: `meta list` → `Demos (1.0.0) by FlamesONE`.
 
 ### CounterStrikeSharp
@@ -141,7 +142,7 @@ tv_transmitall 1
 | `site` не начинается с `http://` или `https://` | Загрузка выключена. Ошибка в журнале. `g_szURL` очищается. |
 | `token` пуст или равен заглушке `some_secret_key` | Предупреждение в журнале. Загрузка всё равно пробуется; сайт её отклонит. |
 | `voice_capture` равен `0` | Перехват «слышать всех» выключен, выставляются только `tv_enable_dynamic 1` / `tv_enable 1` (без SourceTV записи нет). Демки пишутся, но голоса игроков в SourceTV может не быть, если сервер или режим игры сам не даёт TV их слышать. |
-| Нет `demos.ini` | Ошибка в журнале: `Failed to load addons/configs/demos.ini — uploads will be disabled`. Плагин работает дальше, без загрузки. |
+| Нет `demos.ini` | Плагин создаёт его с пустыми `site` и `token` и пишет об этом в консоль. Пока оба не заданы, демки остаются на сервере. |
 
 Чтобы применить изменения: `css_plugins reload Demos` на CounterStrikeSharp, перезагрузка плагина на SwiftlyS2
 или перезапуск сервера. На Metamod (`meta list` показывает id плагина):

@@ -65,7 +65,7 @@ The archives never contain a config: it holds the token.
 2. Download `flute-cs2-demos-metamod-linux-<v>.zip` (Windows: `-windows-`) from the [Releases](https://github.com/Flute-CMS/flute-cs2/releases)
    page and extract it into `game/csgo/`. The archive holds an `addons/` folder:
    `addons/demos/demos.so` (`demos.dll` on Windows) and `addons/metamod/demos.vdf`.
-3. Create `game/csgo/addons/configs/demos.ini`:
+3. Start the server once: it creates `game/csgo/addons/configs/demos.ini` with empty values. Fill them in:
    ```
    "Demos"
    {
@@ -73,6 +73,7 @@ The archives never contain a config: it holds the token.
        "token"  "your-secret-key"
    }
    ```
+   On Flute CMS both are in the admin: Servers → your server → Demos tab.
 4. Restart the server (or `meta load addons/demos/demos`). Verify: `meta list` → `Demos (1.0.0) by FlamesONE`.
 
 ### CounterStrikeSharp
@@ -140,7 +141,7 @@ The checks below apply to both formats:
 | `site` doesn't start with `http://` or `https://` | Uploads disabled. Error logged. `g_szURL` cleared. |
 | `token` empty or equal to the placeholder `some_secret_key` | Warning logged. Uploads still attempted; the site will refuse them. |
 | `voice_capture` is `0` | Voice listen-all hook is disabled and only `tv_enable_dynamic 1` / `tv_enable 1` are applied (no recording without SourceTV). Demos still record, but SourceTV may not contain player voice unless the server or game mode already makes TV hear it. |
-| `demos.ini` missing | Error logged: `Failed to load addons/configs/demos.ini — uploads will be disabled`. Plugin keeps running, no uploads. |
+| `demos.ini` missing | The plugin creates it with empty `site` and `token` and says so in the console. Demos are kept locally until both are set. |
 
 To apply changes: `css_plugins reload Demos` on CounterStrikeSharp, reload the plugin on SwiftlyS2, or a restart. On
 Metamod (`meta list` shows the plugin id):

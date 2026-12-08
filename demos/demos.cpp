@@ -1337,8 +1337,24 @@ static void LoadConfig()
 	KeyValues* hKv = new KeyValues("Demos");
 	const char* pszPath = "addons/configs/demos.ini";
 	if (!hKv->LoadFromFile(g_pFullFileSystem, pszPath)) {
-		g_pUtils->ErrorLog("[Demos] Failed to load %s — uploads will be disabled", pszPath);
 		delete hKv;
+		// A first install has no config: leave one to fill instead of an error that names a file nobody has.
+		char full[512];
+		g_SMAPI->PathFormat(full, sizeof(full), "%s/addons/configs", g_SMAPI->GetBaseDir());
+		EnsureDir(full);
+		g_SMAPI->PathFormat(full, sizeof(full), "%s/%s", g_SMAPI->GetBaseDir(), pszPath);
+		struct stat st;
+		if (stat(full, &st) != 0 && WriteFileAtomic(full,
+			"// Both values are on the site: admin -> Servers -> this server -> Demos tab.\n"
+			"\"Demos\"\n{\n"
+			"    \"site\"   \"\"\n"
+			"    \"token\"  \"\"\n"
+			"}\n")) {
+			Msg("[Demos] created %s: fill in 'site' and 'token' from the site admin (Servers -> server -> Demos), then restart\n", pszPath);
+		} else {
+			g_pUtils->ErrorLog("[Demos] Failed to load %s — uploads will be disabled", pszPath);
+		}
+		ApplySourceTVAutoConfig();
 		return;
 	}
 	g_szURL = hKv->GetString("site",  "");

@@ -99,7 +99,7 @@ A separate plugin records GOTV demos, adds per-round metadata (kills, assists, h
 </p>
 
 1. Download `flute-cs2-demos-css-1.0.0.zip`, `flute-cs2-demos-swiftly-1.0.0.zip`, `flute-cs2-demos-metamod-linux-1.0.0.zip` or `flute-cs2-demos-metamod-windows-1.0.0.zip` from [Releases](https://github.com/Flute-CMS/flute-cs2/releases) and unpack it into `game/csgo/`.
-2. Set `site` and `token`: in `addons/configs/demos.ini` on Metamod, in the plugin's JSON config (created on first start) on CounterStrikeSharp and SwiftlyS2.
+2. Set `site` and `token`: in the config the plugin creates on first start: `addons/configs/demos.ini` on Metamod, its JSON config on CounterStrikeSharp and SwiftlyS2.
 3. Restart the server. The next round start begins a recording; match end or `changelevel` stops it and uploads it.
 
 Install, configuration, voice and operations: [docs/demos](docs/demos/README.md). Upload protocol and metadata schema: [docs/demos/reference.md](docs/demos/reference.md).
