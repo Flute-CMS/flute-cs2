@@ -46,6 +46,9 @@ public sealed class StatsExtension(IFluteConnect api)
     private int _round;
     private bool _bloodDrawn;
     private readonly Dictionary<ulong, Dictionary<string, int>> _counters = [];
+    /// The match as the last counted fact saw it. Counters are sent with it: at map end, on shutdown and on a
+    /// late disconnect the game's entities may already be freed, and reading them then crashes the server.
+    private MatchInfo? _match;
     /// Health a hit left each player with this round: a killing blow is credited only up to it.
     private readonly Dictionary<ulong, int> _health = [];
 
@@ -129,6 +132,7 @@ public sealed class StatsExtension(IFluteConnect api)
 
     /// [game thread] player.stats of everybody whose counters moved: at the end of a round, before a map
     /// change and on unload. The bridge gives each event its id once, so a batch sent again adds once.
+    /// Reads nothing from the game.
     public void Flush()
     {
         foreach (var player in _counters.Keys.ToList()) Flush(player);
@@ -137,7 +141,7 @@ public sealed class StatsExtension(IFluteConnect api)
     /// [game thread] The player leaves: their counters go now.
     public void Flush(ulong player)
     {
-        if (!_counters.Remove(player, out var counters) || api.Match is not { } match) return;
+        if (!_counters.Remove(player, out var counters) || _match is not { } match) return;
         api.SendEvent("player.stats", player, null, new Dictionary<string, object?>
         {
             ["counters"] = counters,
@@ -171,7 +175,8 @@ public sealed class StatsExtension(IFluteConnect api)
 
     private void Add(ulong player, string counter, int amount)
     {
-        if (amount <= 0 || api.Match is not { Warmup: false }) return;
+        if (amount <= 0 || api.Match is not { Warmup: false } match) return;
+        _match = match;
         if (!_counters.TryGetValue(player, out var counters)) _counters[player] = counters = [];
         counters[counter] = counters.GetValueOrDefault(counter) + amount;
     }

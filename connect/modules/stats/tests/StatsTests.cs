@@ -184,4 +184,19 @@ public class StatsTests
         stats.Flush();
         Assert.Equal(2, api.Events.Count);
     }
+
+    [Fact]
+    public void A_flush_at_map_end_sends_with_the_match_seen_last_and_reads_nothing_from_the_game()
+    {
+        var api = new FakeApi();
+        var stats = new StatsExtension(api);
+        stats.OnRoundStart();
+        stats.OnShot(Killer, "weapon_deagle");
+
+        api.Match = null;   // the map is unloading: reading the game's entities now would crash the server
+        stats.Flush();
+
+        var sent = Assert.Single(api.Events);
+        Assert.Equal("""{"counters":{"shots":1},"match_id":"c1f0c1f0c1f0c1f0","round":14}""", sent.Data.GetRawText());
+    }
 }

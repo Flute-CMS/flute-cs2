@@ -69,6 +69,9 @@ private:
     int64_t round_ = 0;
     bool blood_drawn_ = false;
     std::map<uint64_t, std::map<std::string, int64_t>> counters_;
+    // The match as the last counted fact saw it. Counters are sent with it: at map end, on shutdown and on a
+    // late disconnect the game's entities may already be freed, and reading them then crashes the server.
+    Json match_;
     // Health a hit left each player with this round: a killing blow is credited only up to it.
     std::map<uint64_t, int> health_;
 };

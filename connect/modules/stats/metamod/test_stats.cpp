@@ -210,3 +210,14 @@ TEST_CASE("stats: player.stats go when the player leaves and before the map chan
     stats.Flush();
     CHECK(api.events.size() == 2);
 }
+
+TEST_CASE("stats: a flush at map end sends with the match seen last and reads nothing from the game") {
+    FakeApi api;
+    Stats stats(api);
+    stats.OnRoundStart();
+    stats.OnShot(kKiller, "weapon_deagle");
+    api.match = Json();  // the map is unloading: reading the game's entities now would crash the server
+    stats.Flush();
+    REQUIRE(api.events.size() == 1);
+    CHECK(api.events[0].data == Json{{"counters", {{"shots", 1}}}, {"match_id", "c1f0c1f0c1f0c1f0"}, {"round", 14}});
+}

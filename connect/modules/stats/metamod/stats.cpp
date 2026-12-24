@@ -170,16 +170,18 @@ void Stats::Flush(uint64_t player) {
     if (it == counters_.end()) return;
     const Json counters = it->second;
     counters_.erase(it);
-    const auto match = ParseJson(api_.Match());
-    if (!match || !match->is_object()) return;
+    if (!match_.is_object()) return;
     const Json data = {{"counters", counters},
-                       {"match_id", Str(*match, "id").value_or("")},
-                       {"round", round_ > 0 ? round_ : Int(*match, "round").value_or(0)}};
+                       {"match_id", Str(match_, "id").value_or("")},
+                       {"round", round_ > 0 ? round_ : Int(match_, "round").value_or(0)}};
     api_.SendEvent("player.stats", player, "", Dump(data).c_str());
 }
 
 void Stats::Add(uint64_t player, const std::string& counter, int amount) {
-    if (amount <= 0 || player == 0 || !Live(api_)) return;
+    if (amount <= 0 || player == 0) return;
+    auto match = Live(api_);
+    if (!match) return;
+    match_ = std::move(*match);
     counters_[player][counter] += amount;
 }
 
