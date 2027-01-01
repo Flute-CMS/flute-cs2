@@ -22,6 +22,9 @@ public sealed class DemoRecorder : IDisposable
     private readonly Dictionary<int, DateTime> _lastSeen = [];
     private JsonObject? _meta;
     private JsonObject _round = [];
+    /// Players and score as last seen while the map was alive.
+    private JsonArray _players = [];
+    private (int Ct, int T) _scores;
     private bool _sourceTvPrepared;
     /// The .dem another recorder told the engine to write (a second Demos build, a match plugin):
     /// GOTV has one recording, so this plugin stays idle until that one stops.
@@ -111,14 +114,20 @@ public sealed class DemoRecorder : IDisposable
         Stop();
     }
 
-    /// map / changelevel / host_workshop_map / ds_workshop_changelevel, and map end: stop before
-    /// the map unloads so the upload is queued.
-    public void OnMapChanging()
+    /// map / changelevel / host_workshop_map / ds_workshop_changelevel: stop before the map unloads
+    /// so the upload is queued.
+    public void OnMapChanging() => StopForMap(mapGone: false);
+
+    /// Map end, also on shutdown: the game's entities may already be freed, and reading them then
+    /// crashes the server, so the recording closes with what was seen last.
+    public void OnMapEnd() => StopForMap(mapGone: true);
+
+    private void StopForMap(bool mapGone)
     {
         _foreign = null;
         if (!IsRecording) return;
         _host.ServerCommand("tv_stoprecord");
-        Stop();
+        Stop(mapGone);
     }
 
     // ------------------------------------------------------------------ game events
@@ -128,6 +137,7 @@ public sealed class DemoRecorder : IDisposable
         if (IsRecording)
         {
             CaptureVoiceParticipants();
+            Observe();
             FlushCurrentRound();
             // Once per round, not only at start: a crash mid-match still leaves the roster and the
             // rounds played on disk, so the recovered demo is neither empty nor anonymous.
@@ -146,6 +156,7 @@ public sealed class DemoRecorder : IDisposable
         _round["winner"] = warmupEnd ? "" : winnerTeam == 2 ? "T" : "CT";
         _round["warmup"] = warmupEnd || warmup;
         _round["round_num"] = roundNum;
+        _host.NextFrame(() => { if (IsRecording) Observe(); });
     }
 
     /// cs_win_panel_match.
@@ -239,14 +250,17 @@ public sealed class DemoRecorder : IDisposable
 
     private static string OwnPath(ulong uuid) => $"{DemoRelativeDir}/{uuid}.dem";
 
-    internal void Stop()
+    internal void Stop(bool mapGone = false)
     {
         if (_meta is null) return;
-        var (ct, t) = _host.GetScores();
-        CaptureVoiceParticipants();
+        if (!mapGone)
+        {
+            CaptureVoiceParticipants();
+            Observe();
+        }
         FlushCurrentRound();
-        _meta["ct_score"] = ct;
-        _meta["t_score"] = t;
+        _meta["ct_score"] = _scores.Ct;
+        _meta["t_score"] = _scores.T;
         _meta["end_time"] = Now();
 
         var uuid = CurrentUuid!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -281,7 +295,15 @@ public sealed class DemoRecorder : IDisposable
     {
         _meta = null;
         _round = [];
+        _players = [];
+        _scores = default;
         _lastSeen.Clear();
+    }
+
+    private void Observe()
+    {
+        _scores = _host.GetScores();
+        _players = PlayersSnapshot();
     }
 
     /// A round is appended when the next round_start fires, or at stop. A round that neither ended nor
@@ -289,7 +311,7 @@ public sealed class DemoRecorder : IDisposable
     private void FlushCurrentRound()
     {
         if (_meta is null || _round.Count == 0) return;
-        _round["players"] = PlayersSnapshot();
+        _round["players"] = _players.DeepClone();
         _round["time"] = Now();
         ((JsonArray)_meta["rounds"]!).Add(_round);
         _round = [];

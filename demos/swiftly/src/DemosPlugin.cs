@@ -72,7 +72,7 @@ public sealed class DemosPlugin(ISwiftlyCore core) : BasePlugin(core)
 
         _onVoice = ev => Safe("voice", () => _rec.OnPlayerSeen(ev.PlayerId));
         Core.Event.OnClientVoice += _onVoice;
-        _onMapUnload = _ => Safe("map unload", _rec.OnMapChanging);
+        _onMapUnload = _ => Safe("map unload", _rec.OnMapEnd);
         Core.Event.OnMapUnload += _onMapUnload;
         _onCommand = OnServerCommand;
         Core.Event.OnCommandExecuteHook += _onCommand;

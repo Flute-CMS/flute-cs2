@@ -15,14 +15,16 @@ internal sealed class FakeHost : IDemoHost
     public List<int> Heard { get; } = [];
     public (int, int) Scores { get; set; } = (13, 11);
     public (int, bool) Round { get; set; } = (1, false);
+    /// The map is unloading: reading the game's entities now would crash the server.
+    public bool MapGone { get; set; }
 
     public string MapName => "de_dust2";
     public string? MatchId { get; set; }
     public void Info(string message) => Logs.Enqueue("I " + message);
     public void Warn(string message) => Logs.Enqueue("W " + message);
     public void Error(string message) => Logs.Enqueue("E " + message);
-    public IReadOnlyList<LivePlayer> GetPlayers() => Players;
-    public (int Ct, int T) GetScores() => Scores;
+    public IReadOnlyList<LivePlayer> GetPlayers() => MapGone ? throw new InvalidOperationException("players read after the map ended") : Players;
+    public (int Ct, int T) GetScores() => MapGone ? throw new InvalidOperationException("score read after the map ended") : Scores;
     public (int RoundNum, bool Warmup) GetRoundState() => Round;
     public void ServerCommand(string command) => Commands.Add(command);
     public void NextFrame(Action action) => action();

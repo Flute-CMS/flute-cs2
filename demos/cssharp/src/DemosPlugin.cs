@@ -54,7 +54,7 @@ public sealed class DemosPlugin : BasePlugin
         });
 
         RegisterListener<Listeners.OnClientVoice>(slot => Safe("voice", () => _rec.OnPlayerSeen(slot)));
-        RegisterListener<Listeners.OnMapEnd>(() => Safe("map end", _rec.OnMapChanging));
+        RegisterListener<Listeners.OnMapEnd>(() => Safe("map end", _rec.OnMapEnd));
 
         AddCommandListener("tv_record", (caller, info) =>
         {

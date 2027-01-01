@@ -98,6 +98,8 @@ std::atomic<bool> g_bUnloading{false};
 
 json g_hMetaInfo;
 json g_hRound;
+// Players and score as last seen while the map was alive.
+json g_hPlayers = json::array();
 
 IUtilsApi* g_pUtils;
 
@@ -430,10 +432,11 @@ static uint64_t GenerateUUID()
 	return t * 1000000ULL + (++s_counter % 1000000ULL);
 }
 
-static void UpdateUserStats()
+static void Observe()
 {
 	if (!gpGlobals) return;
-	json& players = EnsureArray(g_hRound, "players");
+	GetTeamScore();
+	json players = json::array();
 
 	for (int i = 0; i < gpGlobals->maxClients; ++i) {
 		if (!IsRealPlayer(i)) continue;
@@ -466,6 +469,7 @@ static void UpdateUserStats()
 		players.push_back(std::move(playerInfo));
 		RememberVoiceParticipant(i);
 	}
+	g_hPlayers = std::move(players);
 }
 
 static void FlushCurrentRound()
@@ -475,7 +479,7 @@ static void FlushCurrentRound()
 	// kill-less rounds from rounds[]. Only the empty round right after tv_record
 	// is skipped. is_object()/empty() read without inserting a null key.
 	if (!g_hRound.is_object() || g_hRound.empty()) return;
-	UpdateUserStats();
+	g_hRound["players"] = g_hPlayers;
 	g_hRound["time"] = UnixTimeNow();
 	g_hMetaInfo["rounds"].push_back(g_hRound);
 	g_hRound = json::object();
@@ -1103,11 +1107,24 @@ static void WriteMetaSnapshot()
 	}
 }
 
-static void Recorder_Stop()
+static void ResetRecording()
+{
+	g_hMetaInfo.clear();
+	g_hPlayers = json::array();
+	g_iVoiceParticipantLastSeen.fill(0);
+	g_iCTScore = 0;
+	g_iTScore = 0;
+}
+
+// mapGone: map end, also on shutdown. The game's entities may already be freed, and reading them
+// then crashes the server, so the recording closes with what was seen last.
+static void Recorder_Stop(bool mapGone = false)
 {
 	if (g_hMetaInfo["demo_uuid"].is_null()) return;
-	GetTeamScore();
-	CaptureVoiceParticipants();
+	if (!mapGone) {
+		CaptureVoiceParticipants();
+		Observe();
+	}
 	FlushCurrentRound();
 	g_hMetaInfo["ct_score"] = g_iCTScore;
 	g_hMetaInfo["t_score"]  = g_iTScore;
@@ -1140,10 +1157,7 @@ static void Recorder_Stop()
 		Msg("[Demos] discarding %s — no players connected during the recording\n", uuid_str.c_str());
 		unlink(szJsonPath);
 		upload::DiscardWhenClosed(szDemoPath);
-		g_hMetaInfo.clear();
-		g_iVoiceParticipantLastSeen.fill(0);
-		g_iCTScore = 0;
-		g_iTScore = 0;
+		ResetRecording();
 		return;
 	}
 
@@ -1151,8 +1165,7 @@ static void Recorder_Stop()
 	try { jsonString = g_hMetaInfo.dump(4); }
 	catch (const std::exception& e) {
 		g_pUtils->ErrorLog("[Demos] json dump failed: %s", e.what());
-		g_hMetaInfo.clear();
-		g_iCTScore = 0; g_iTScore = 0;
+		ResetRecording();
 		return;
 	}
 
@@ -1169,10 +1182,7 @@ static void Recorder_Stop()
 		upload::EnqueueWhenClosed(uuid_str, szDemoPath, std::move(jsonString));
 	}
 
-	g_hMetaInfo.clear();
-	g_iVoiceParticipantLastSeen.fill(0);
-	g_iCTScore = 0;
-	g_iTScore = 0;
+	ResetRecording();
 }
 
 // The .dem another recorder told the engine to write (a second Demos build, a match plugin):
@@ -1189,7 +1199,7 @@ static void OnMapEnd()
 	g_sForeignDemo.clear();
 	if (!g_hMetaInfo["demo_uuid"].is_null()) {
 		engine->ServerCommand("tv_stoprecord\n");
-		Recorder_Stop();
+		Recorder_Stop(/*mapGone=*/true);
 	}
 }
 
@@ -1257,12 +1267,14 @@ static void OnRoundEnd(const char* szName, IGameEvent* pEvent, bool bDontBroadca
 	auto* rules = g_pUtils->GetCCSGameRules();
 	g_hRound["warmup"]    = isWarmupEnd ? true : (rules ? rules->m_bWarmupPeriod() : false);
 	g_hRound["round_num"] = rules ? rules->m_totalRoundsPlayed() : 0;
+	g_pUtils->NextFrame([]() { if (!g_hMetaInfo["demo_uuid"].is_null()) Observe(); });
 }
 
 static void OnRoundStart(const char* szName, IGameEvent* pEvent, bool bDontBroadcast)
 {
 	if (!g_hMetaInfo["demo_uuid"].is_null()) {
 		CaptureVoiceParticipants();
+		Observe();
 		FlushCurrentRound();
 		// Снапшот пишется раз в раунд, а не только на старте записи: если сервер
 		// упадёт или уйдёт в рестарт посреди матча, на диске останется состав и

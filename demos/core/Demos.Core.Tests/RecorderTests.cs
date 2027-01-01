@@ -110,6 +110,25 @@ public sealed class RecorderTests : IDisposable
     }
 
     [Fact]
+    public void A_map_end_closes_the_recording_with_what_was_seen_last_and_reads_nothing_from_the_game()
+    {
+        _host.Players.Add(FakeHost.Player(3, Flames.SteamId, Flames.Name));
+        using var rec = Make();
+        rec.OnRoundStart();
+        var uuid = rec.CurrentUuid!.Value;
+        rec.OnRoundEnd(winnerTeam: 3, warmupEnd: false);
+
+        _host.MapGone = true;
+        rec.OnMapEnd();
+
+        var meta = ReadMeta(uuid);
+        Assert.False(rec.IsRecording);
+        Assert.Equal(13, (int)meta["ct_score"]!);
+        Assert.Equal(11, (int)meta["t_score"]!);
+        Assert.Single((JsonArray)Assert.Single((JsonArray)meta["rounds"]!)!["players"]!);
+    }
+
+    [Fact]
     public async Task A_recording_nobody_joined_is_discarded()
     {
         using var rec = Make();
